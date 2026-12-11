@@ -4,9 +4,9 @@
 // บล็อก: { type: 'h'|'p'|'c'|'s'|'img', text, html?, key?, page }
 //   html (ถ้ามี) สร้างจากตัวแปลงนี้เอง มีแค่แท็ก b i u sup sub br และข้อความที่ escape แล้ว
 
-import { normalizeThai, joinLines, SEPARATOR } from './reflow.js';
+import { normalizeThai, joinLines, SEPARATOR, repairBlocks } from './reflow.js';
 
-export const CONVERT_VERSION = 1;
+export const CONVERT_VERSION = 2;
 const PAGE_CHARS = 1800; // ความยาวต่อ "หน้า" สมมติของฟอร์แมตที่ไม่มีหน้า
 
 const EXT = {
@@ -33,6 +33,7 @@ export async function convert(format, blob) {
   const out = await fn(buf);
   if (format !== 'cbz') {
     if (!out.blocks.length) throw new Error('ไม่พบเนื้อหาในไฟล์');
+    repairBlocks(out.blocks); // ข้อความที่คัดลอกมาจาก PDF ที่ "ำ" หาย
     out.numPages = paginate(out.blocks);
     out.toc = (out.toc?.length ? out.toc : headingsToc(out.blocks)).filter((t) => t.block < out.blocks.length);
   }
