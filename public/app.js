@@ -2,7 +2,7 @@ import * as pdfjsLib from './vendor/pdfjs/pdf.min.mjs';
 import { reflowPages, REFLOW_VERSION } from './reflow.js';
 import * as db from './db.js';
 import { detectFormat, convert, ACCEPT, CONVERT_VERSION, FORMAT_LABEL } from './formats.js';
-import { Speaker, listVoices, ttsSupported } from './tts.js';
+import { Speaker, listVoices, voiceLabel, ttsSupported } from './tts.js';
 
 const asset = (p) => new URL(p, import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = asset('./vendor/pdfjs/pdf.worker.min.mjs');
@@ -20,7 +20,7 @@ const el = {
   installBtn: $('#install-btn'),
   reader: $('#reader'), title: $('#book-title'), scroller: $('#scroller'), pages: $('#pages'), flow: $('#flow'),
   status: $('#status'), fill: $('#progress-fill'), pageBtn: $('#page-btn'),
-  ttsBtn: $('#tts-btn'), ttsBar: $('#tts-bar'), ttsPlay: $('#tts-play'), ttsRate: $('#tts-rate'), ttsVoice: $('#tts-voice'),
+  ttsBtn: $('#tts-btn'), ttsBar: $('#tts-bar'), ttsPlay: $('#tts-play'), ttsRate: $('#tts-rate'), ttsVoice: $('#tts-voice'), ttsVoice2: $('#tts-voice2'),
   toc: $('#toc-panel'), tocList: $('#toc-list'), settings: $('#settings-panel'), scrim: $('#scrim'), toast: $('#toast'),
 };
 
@@ -739,17 +739,19 @@ if (ttsSupported) {
       if (st !== 'playing') { speakingEl?.classList.remove('speaking'); speakingEl = null; }
     },
   });
+  const option = (value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; return o; };
   const fillVoices = () => {
     const voices = listVoices();
-    const saved = localStorage.getItem('ttsVoice');
-    el.ttsVoice.replaceChildren(...voices.map((v) => {
-      const o = document.createElement('option');
-      o.value = v.voiceURI;
-      o.textContent = `${v.name} (${v.lang})`;
-      return o;
-    }));
-    const pick = voices.find((v) => v.voiceURI === saved) || voices.find((v) => /^th\b/i.test(v.lang));
-    if (pick) { el.ttsVoice.value = pick.voiceURI; speaker.voiceURI = pick.voiceURI; }
+    const find = (re) => voices.find((v) => re.test(v.name));
+    // ค่าเริ่มต้น: บรรยาย Niwat, บทพูด Premwadee (ถ้าเครื่องมี)
+    const savedN = localStorage.getItem('ttsVoice'), savedD = localStorage.getItem('ttsVoice2');
+    const narrator = voices.find((v) => v.voiceURI === savedN) || find(/niwat/i) || voices[0];
+    const dialogue = savedD != null ? (voices.find((v) => v.voiceURI === savedD) || null) : find(/premwadee/i) || null;
+    el.ttsVoice.replaceChildren(...voices.map((v) => option(v.voiceURI, voiceLabel(v))));
+    el.ttsVoice2.replaceChildren(option('', 'เหมือนบรรยาย'), ...voices.map((v) => option(v.voiceURI, voiceLabel(v))));
+    if (narrator) { el.ttsVoice.value = narrator.voiceURI; speaker.voiceURI = narrator.voiceURI; }
+    el.ttsVoice2.value = dialogue?.voiceURI || '';
+    speaker.dialogueURI = dialogue?.voiceURI || '';
   };
   fillVoices();
   speechSynthesis.addEventListener?.('voiceschanged', fillVoices);
@@ -777,6 +779,7 @@ if (ttsSupported) {
   $('#tts-close').addEventListener('click', () => { speaker.stop(); el.ttsBar.hidden = true; });
   el.ttsRate.addEventListener('change', () => { localStorage.setItem('ttsRate', el.ttsRate.value); speaker.setRate(+el.ttsRate.value); });
   el.ttsVoice.addEventListener('change', () => { localStorage.setItem('ttsVoice', el.ttsVoice.value); speaker.setVoice(el.ttsVoice.value); });
+  el.ttsVoice2.addEventListener('change', () => { localStorage.setItem('ttsVoice2', el.ttsVoice2.value); speaker.setDialogueVoice(el.ttsVoice2.value); });
 }
 
 // ย่อหน้าที่กำลังดูอยู่บนจอ

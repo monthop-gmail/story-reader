@@ -133,7 +133,9 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 .tts-bar { display: flex; align-items: center; gap: 4px; padding: 6px max(10px, env(safe-area-inset-left)); background: var(--card); border-top: 1px solid var(--line); overflow-x: auto; }
 .tts-bar select { height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; padding: 0 6px; }
-.tts-bar #tts-voice { flex: 1; min-width: 0; max-width: 260px; }
+.tts-voice { display: flex; flex-direction: column; min-width: 0; flex: 1; max-width: 200px; }
+.tts-voice span { font-size: 11px; color: var(--muted); line-height: 1.2; padding-left: 4px; }
+.tts-voice select { width: 100%; height: 30px; }
 .tts-bar .play { background: var(--accent); color: var(--accent-fg); border-radius: 50%; }
 .tts-bar .play .i-pause, .tts-bar .play.playing .i-play { display: none; }
 .tts-bar .play.playing .i-pause { display: block; }
