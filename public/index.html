@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ชั้นหนังสือ — อ่านเรื่องเล่า</title>
+  <meta name="description" content="แอปอ่านเรื่องเล่าจากไฟล์ PDF, EPUB, Word, TXT ในเครื่องของคุณ อ่านออฟไลน์ได้ ปรับตัวอักษรได้ มีอ่านออกเสียง">
+  <meta name="theme-color" content="#f6f1e7">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="app.js">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <!-- ชั้นหนังสือ -->
+  <section id="library" class="view" hidden>
+    <header class="bar">
+      <h1>ชั้นหนังสือ</h1>
+      <span class="spacer"></span>
+      <button id="install-btn" class="btn ghost" hidden>ติดตั้งแอป</button>
+      <label class="btn primary" for="file-input">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        เพิ่มเรื่อง
+      </label>
+      <input id="file-input" type="file" multiple hidden>
+    </header>
+    <main class="shelf-wrap">
+      <ul id="shelf" class="shelf"></ul>
+      <div id="empty" class="empty" hidden>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 14c8-3 16-3 22 2 6-5 14-5 22-2v36c-8-3-16-3-22 2-6-5-14-5-22-2z"/><path d="M32 16v36"/></svg>
+        <h2>ยังไม่มีเรื่องบนชั้น</h2>
+        <p>กด <b>เพิ่มเรื่อง</b> หรือลากไฟล์มาวางที่หน้านี้</p>
+        <p class="muted">รองรับ PDF, EPUB, Word (.docx), TXT, Markdown, HTML, FB2 และ CBZ</p>
+        <p class="muted">ไฟล์จะเก็บไว้ในเครื่องนี้เท่านั้น ไม่ได้ส่งขึ้นเซิร์ฟเวอร์ เปิดอ่านได้แม้ไม่มีเน็ต</p>
+      </div>
+    </main>
+    <div id="drop" class="drop" hidden><div>วางไฟล์ที่นี่</div></div>
+  </section>
+
+  <!-- ตัวอ่าน -->
+  <section id="reader" class="view" hidden>
+    <header class="bar reader-bar">
+      <button class="icon-btn" id="back-btn" aria-label="กลับชั้นหนังสือ">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h1 id="book-title" class="title"></h1>
+      <button class="icon-btn" id="tts-btn" aria-label="อ่านออกเสียง" hidden>
+        <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+      </button>
+      <button class="icon-btn" id="toc-btn" aria-label="สารบัญ">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <button class="icon-btn" id="settings-btn" aria-label="ตั้งค่าการอ่าน">
+        <svg viewBox="0 0 24 24"><path d="M4 19 9.5 5h1L16 19M6.5 14h7"/><path d="M17 19l2.5-6h.5L22.5 19M18 17h4"/></svg>
+      </button>
+    </header>
+
+    <div id="scroller" class="scroller">
+      <div id="pages" class="pages" hidden></div>
+      <article id="flow" class="flow" hidden></article>
+      <div id="status" class="status" hidden></div>
+    </div>
+
+    <div id="tts-bar" class="tts-bar" hidden>
+      <button class="icon-btn" id="tts-prev" aria-label="ย่อหน้าก่อน"><svg viewBox="0 0 24 24"><path d="M18 6 10 12l8 6zM6 6v12"/></svg></button>
+      <button class="icon-btn play" id="tts-play" aria-label="เล่น">
+        <svg class="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+      </button>
+      <button class="icon-btn" id="tts-next" aria-label="ย่อหน้าถัดไป"><svg viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM18 6v12"/></svg></button>
+      <select id="tts-rate" aria-label="ความเร็ว">
+        <option value="0.7">0.7×</option><option value="0.85">0.85×</option><option value="1">1×</option>
+        <option value="1.2">1.2×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+      </select>
+      <select id="tts-voice" aria-label="เสียง"></select>
+      <button class="icon-btn" id="tts-close" aria-label="ปิดแถบเสียง"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+
+    <footer class="bar reader-foot">
+      <div class="progress"><div id="progress-fill"></div></div>
+      <button id="page-btn" class="page-btn" aria-label="ไปยังหน้า"></button>
+    </footer>
+  </section>
+
+  <!-- แผงสารบัญ -->
+  <div id="toc-panel" class="sheet side" hidden>
+    <div class="sheet-head"><h2>สารบัญ</h2><button class="icon-btn" data-close aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <ol id="toc-list" class="toc"></ol>
+  </div>
+
+  <!-- แผงตั้งค่า -->
+  <div id="settings-panel" class="sheet bottom" hidden>
+    <div class="sheet-head"><h2>การแสดงผล</h2><button class="icon-btn" data-close aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="setting pdf-only">
+      <span>โหมด</span>
+      <div class="seg" data-setting="mode">
+        <button data-value="flow">โหมดอ่าน</button>
+        <button data-value="pages">หน้า PDF</button>
+      </div>
+    </div>
+    <div class="setting">
+      <span>ธีม</span>
+      <div class="seg" data-setting="theme">
+        <button data-value="light">สว่าง</button>
+        <button data-value="sepia">ซีเปีย</button>
+        <button data-value="dark">มืด</button>
+      </div>
+    </div>
+    <div class="setting flow-only">
+      <span>ขนาดตัวอักษร</span>
+      <div class="stepper">
+        <button data-step="fontSize" data-delta="-1" aria-label="เล็กลง">ก</button>
+        <output id="font-size-out"></output>
+        <button data-step="fontSize" data-delta="1" aria-label="ใหญ่ขึ้น" class="big">ก</button>
+      </div>
+    </div>
+    <div class="setting flow-only">
+      <span>ระยะบรรทัด</span>
+      <div class="seg" data-setting="lineHeight">
+        <button data-value="1.6">แน่น</button>
+        <button data-value="1.9">ปกติ</button>
+        <button data-value="2.2">โปร่ง</button>
+      </div>
+    </div>
+    <div class="setting flow-only">
+      <span>ฟอนต์</span>
+      <div class="seg" data-setting="font">
+        <button data-value="sarabun">สารบรรณ</button>
+        <button data-value="system">ของเครื่อง</button>
+        <button data-value="serif">มีหัว</button>
+      </div>
+    </div>
+    <div class="setting pages-only">
+      <span>ซูม</span>
+      <div class="stepper">
+        <button data-step="zoom" data-delta="-1" aria-label="ย่อ">−</button>
+        <output id="zoom-out"></output>
+        <button data-step="zoom" data-delta="1" aria-label="ขยาย">+</button>
+      </div>
+    </div>
+    <label class="setting pages-only pdf-only check">
+      <span>กลับสีหน้า PDF ตอนใช้ธีมมืด</span>
+      <input type="checkbox" id="invert-input">
+    </label>
+  </div>
+
+  <div id="scrim" class="scrim" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

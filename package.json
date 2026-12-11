@@ -1,0 +1,19 @@
+{
+  "name": "story-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "@fontsource/sarabun": "^5.3.1",
+    "fflate": "^0.8.4",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^5.7.284",
+    "wrangler": "^4.173.1"
+  }
+}
