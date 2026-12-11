@@ -49,6 +49,9 @@
       <button class="icon-btn" id="tts-btn" aria-label="อ่านออกเสียง" hidden>
         <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
       </button>
+      <button class="icon-btn" id="search-btn" aria-label="ค้นหาในเล่ม">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      </button>
       <button class="icon-btn" id="toc-btn" aria-label="สารบัญ">
         <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
       </button>
@@ -87,6 +90,15 @@
   </section>
 
   <!-- แผงสารบัญ -->
+  <div id="search-panel" class="sheet side" hidden>
+    <div class="sheet-head"><h2>ค้นหาในเล่ม</h2><button class="icon-btn" data-close aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <form id="search-form" class="search-form" autocomplete="off">
+      <input id="search-input" type="search" enterkeyhint="search" placeholder="พิมพ์คำที่ต้องการค้น" aria-label="คำค้น">
+    </form>
+    <div id="search-count" class="search-count"></div>
+    <ol id="search-list" class="toc results"></ol>
+  </div>
+
   <div id="toc-panel" class="sheet side" hidden>
     <div class="sheet-head"><h2>สารบัญ</h2><button class="icon-btn" data-close aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <ol id="toc-list" class="toc"></ol>

@@ -1,5 +1,5 @@
 import * as pdfjsLib from './vendor/pdfjs/pdf.min.mjs';
-import { reflowPages, REFLOW_VERSION } from './reflow.js';
+import { reflowPages, REFLOW_VERSION, normalizeThai } from './reflow.js';
 import * as db from './db.js';
 import { detectFormat, convert, ACCEPT, CONVERT_VERSION, FORMAT_LABEL } from './formats.js';
 import { Speaker, listVoices, voiceLabel, ttsSupported } from './tts.js';
@@ -21,6 +21,7 @@ const el = {
   reader: $('#reader'), title: $('#book-title'), scroller: $('#scroller'), pages: $('#pages'), flow: $('#flow'),
   status: $('#status'), fill: $('#progress-fill'), pageBtn: $('#page-btn'),
   ttsBtn: $('#tts-btn'), ttsBar: $('#tts-bar'), ttsPlay: $('#tts-play'), ttsRate: $('#tts-rate'), ttsVoice: $('#tts-voice'), ttsVoice2: $('#tts-voice2'),
+  search: $('#search-panel'), searchInput: $('#search-input'), searchList: $('#search-list'), searchCount: $('#search-count'),
   toc: $('#toc-panel'), tocList: $('#toc-list'), settings: $('#settings-panel'), scrim: $('#scrim'), toast: $('#toast'),
 };
 
@@ -319,6 +320,11 @@ async function closeReader() {
   el.pages.replaceChildren();
   el.flow.replaceChildren();
   el.tocList.replaceChildren();
+  el.searchList.replaceChildren();
+  el.searchCount.textContent = '';
+  el.searchInput.value = '';
+  search = { q: '', hits: [], cur: -1 };
+  markedEl = null;
   document.body.classList.remove('mode-pages', 'mode-flow', 'fmt-pdf');
   await r.doc?.destroy().catch(() => {});
 }
@@ -354,6 +360,7 @@ async function setMode(mode, page = R.page, block = null) {
   r.mode = mode;
   document.body.classList.toggle('fmt-pdf', r.format === 'pdf');
   el.ttsBtn.hidden = !ttsSupported || mode !== 'flow';
+  $('#search-btn').hidden = r.format === 'cbz' || !!r.book.noText;
   if (mode !== 'flow') el.ttsBar.hidden = true;
   document.body.classList.toggle('mode-pages', mode === 'pages');
   document.body.classList.toggle('mode-flow', mode === 'flow');
@@ -593,6 +600,10 @@ el.pageBtn.addEventListener('click', () => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') return closeSheets();
+  if (R && (e.key === 'f' && (e.ctrlKey || e.metaKey) || e.key === '/' && !e.target.closest('input, textarea')) && R.format !== 'cbz') {
+    e.preventDefault();
+    return openSearch();
+  }
   if (!R || !el.scrim.hidden || e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   const s = el.scroller;
   if (R.mode === 'pages' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
@@ -674,6 +685,114 @@ $('#toc-btn').addEventListener('click', async () => {
   el.tocList.querySelector('.cur')?.scrollIntoView({ block: 'center' });
 });
 
+// ---------------------------------------------------------------- ค้นหา
+// ไม่สนช่องว่างระหว่างตัวอักษร (ข้อความไทยจาก PDF มักมีช่องว่างไม่สม่ำเสมอ) และไม่สนตัวพิมพ์เล็ก/ใหญ่
+function searchRegex(q) {
+  const chars = [...normalizeThai(q).replace(/\s+/g, '')];
+  if (!chars.length) return null;
+  return new RegExp(chars.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'gi');
+}
+
+const MAX_HITS = 500;
+let search = { q: '', hits: [], cur: -1 };
+let markedEl = null;
+
+async function openSearch() {
+  if (!R || R.format === 'cbz') return;
+  openSheet(el.search);
+  el.searchInput.focus();
+  el.searchInput.select();
+  if (!R.blocks && R.doc) {
+    el.searchCount.textContent = 'กำลังเตรียมข้อความ…';
+    await extractText().catch(() => {});
+    el.searchCount.textContent = '';
+    if (search.q) runSearch(search.q);
+  }
+}
+
+function runSearch(q) {
+  search = { q, hits: [], cur: -1 };
+  el.searchList.replaceChildren();
+  const re = searchRegex(q);
+  if (!re || !R?.blocks) { el.searchCount.textContent = R?.blocks || !q ? '' : 'ไฟล์นี้ไม่มีข้อความให้ค้น'; return; }
+  for (const [i, b] of R.blocks.entries()) {
+    if (!b.text) continue;
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(b.text)) && search.hits.length < MAX_HITS) {
+      search.hits.push({ block: i, page: b.page, start: m.index, end: m.index + m[0].length });
+      if (!m[0].length) re.lastIndex++;
+    }
+    if (search.hits.length >= MAX_HITS) break;
+  }
+  const n = search.hits.length;
+  el.searchCount.textContent = n ? (n >= MAX_HITS ? `พบมากกว่า ${MAX_HITS} ที่ (แสดง ${MAX_HITS} แรก)` : `พบ ${n} ที่`) : 'ไม่พบ';
+  el.searchList.replaceChildren(...search.hits.map((h, k) => {
+    const text = R.blocks[h.block].text;
+    const a = Math.max(0, h.start - 40), z = Math.min(text.length, h.end + 60);
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    const pg = document.createElement('span');
+    pg.className = 'pg';
+    pg.textContent = `หน้า ${h.page}`;
+    const snip = document.createElement('span');
+    snip.className = 'snip';
+    const mark = document.createElement('mark');
+    mark.textContent = text.slice(h.start, h.end);
+    snip.append((a > 0 ? '…' : '') + text.slice(a, h.start), mark, text.slice(h.end, z) + (z < text.length ? '…' : ''));
+    btn.append(snip, pg);
+    btn.onclick = () => gotoHit(k);
+    li.append(btn);
+    return li;
+  }));
+}
+
+function gotoHit(k) {
+  const h = search.hits[k];
+  if (!h || !R) return;
+  search.cur = k;
+  closeSheets();
+  unmarkHit();
+  if (R.mode === 'flow') {
+    const node = el.flow.children[h.block];
+    if (node) {
+      // ไฮไลต์คำในย่อหน้า (ใช้ข้อความล้วนชั่วคราว แล้วคืนรูปเดิมเมื่อค้นครั้งถัดไป)
+      const text = R.blocks[h.block].text;
+      markedEl = node;
+      const mark = document.createElement('mark');
+      mark.className = 'hit';
+      mark.textContent = text.slice(h.start, h.end);
+      node.replaceChildren(text.slice(0, h.start), mark, text.slice(h.end));
+      mark.scrollIntoView({ block: 'center' });
+    }
+  } else {
+    scrollToPage(h.page);
+  }
+  updatePosition();
+  ttsFollow(R.mode === 'flow' ? h.block : undefined);
+  toast(`ผลที่ ${k + 1}/${search.hits.length}`, k + 1 < search.hits.length ? { label: 'ถัดไป', run: () => gotoHit(k + 1) } : null);
+}
+
+function unmarkHit() {
+  if (!markedEl || !R?.blocks) return;
+  const b = R.blocks[+markedEl.dataset.i];
+  if (b?.html) markedEl.innerHTML = b.html; else markedEl.textContent = b?.text || '';
+  markedEl = null;
+}
+
+let searchTimer;
+el.searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => runSearch(el.searchInput.value), 250);
+});
+$('#search-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  clearTimeout(searchTimer);
+  if (el.searchInput.value !== search.q) runSearch(el.searchInput.value);
+  if (search.hits.length) gotoHit(search.cur + 1 < search.hits.length ? search.cur + 1 : 0);
+});
+$('#search-btn').addEventListener('click', openSearch);
+
 // ---------------------------------------------------------------- แผงตั้งค่า
 $('#settings-btn').addEventListener('click', () => { applySettings(); openSheet(el.settings); });
 
@@ -714,7 +833,7 @@ function openSheet(sheet) {
   el.scrim.hidden = false;
 }
 function closeSheets() {
-  el.toc.hidden = el.settings.hidden = el.scrim.hidden = true;
+  el.toc.hidden = el.settings.hidden = el.search.hidden = el.scrim.hidden = true;
 }
 el.scrim.addEventListener('click', closeSheets);
 for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', closeSheets);
