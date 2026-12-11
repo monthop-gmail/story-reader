@@ -14,9 +14,9 @@
 ## เริ่มใช้งาน
 ```bash
 npm install
-npm run dev      # build แล้วรัน wrangler dev ที่ http://localhost:8787
+npm run dev      # รัน wrangler dev (build ให้อัตโนมัติ) ที่ http://localhost:8787
 npm test         # ทดสอบตัวจัดหน้าและตัวแปลง TXT/Markdown
-npm run deploy   # build แล้ว deploy ขึ้น Cloudflare Workers (ต้อง wrangler login หรือตั้ง CLOUDFLARE_API_TOKEN ก่อน)
+npm run deploy   # deploy (build ให้อัตโนมัติ) ขึ้น Cloudflare Workers (ต้อง wrangler login หรือตั้ง CLOUDFLARE_API_TOKEN ก่อน)
 ```
 
 ## โครงสร้าง

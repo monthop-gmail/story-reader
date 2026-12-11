@@ -2,6 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "story-reader",
   "compatibility_date": "2026-11-01",
+  // wrangler deploy / dev จะรันคำสั่งนี้ก่อนเสมอ (สร้าง dist/) — ไม่ต้องตั้ง build command แยกใน Cloudflare
+  "build": {
+    "command": "npm run build",
+    "watch_dir": ["public", "scripts"]
+  },
   // เว็บแอป static ล้วน ไม่มีโค้ดฝั่งเซิร์ฟเวอร์ — Workers เสิร์ฟไฟล์ใน dist/ ให้
   "assets": {
     "directory": "./dist"
