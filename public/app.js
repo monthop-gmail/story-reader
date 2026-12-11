@@ -577,6 +577,10 @@ window.addEventListener('resize', () => {
 // แตะกลางจอเพื่อซ่อน/แสดงแถบ
 el.scroller.addEventListener('click', (e) => {
   if (e.target.closest('a, button') || String(getSelection())) return;
+  if (speaker && !el.ttsBar.hidden && R?.mode === 'flow') {
+    const p = e.target.closest('#flow [data-i]');
+    if (p) { speaker.start(+p.dataset.i); return; } // แถบเสียงเปิดอยู่: แตะย่อหน้า = อ่านจากตรงนั้น
+  }
   el.reader.classList.toggle('chrome-hidden');
 });
 
@@ -584,7 +588,7 @@ el.pageBtn.addEventListener('click', () => {
   if (!R) return;
   const v = prompt(`ไปหน้า (1–${R.n})`, R.page);
   const n = parseInt(v, 10);
-  if (n) { scrollToPage(n); updatePosition(); }
+  if (n) { scrollToPage(n); updatePosition(); ttsFollow(); }
 });
 
 document.addEventListener('keydown', (e) => {
@@ -662,6 +666,7 @@ $('#toc-btn').addEventListener('click', async () => {
       closeSheets();
       scrollToPage(it.page, r.mode === 'flow' ? it.block : null);
       updatePosition();
+      ttsFollow(it.block);
     };
     li.append(b);
     return li;
@@ -758,19 +763,32 @@ if (ttsSupported) {
   });
   el.ttsPlay.addEventListener('click', () => {
     if (!R?.blocks) return;
-    const cur = currentElement();
-    speaker.toggle(cur?.dataset.i != null ? +cur.dataset.i : 0);
+    if (speaker.playing) return speaker.stop();
+    // ถ้าย่อหน้าที่อ่านค้างยังอยู่บนจอ อ่านต่อจากเดิม ไม่งั้นเริ่มจากที่กำลังดูอยู่
+    const last = el.flow.children[speaker.index];
+    const view = el.scroller.getBoundingClientRect();
+    const box = last?.getBoundingClientRect();
+    const visible = box && box.bottom > view.top && box.top < view.bottom;
+    speaker.start(visible ? speaker.index : viewIndex());
   });
+  $('#tts-here').addEventListener('click', () => { if (R?.blocks) speaker.start(viewIndex()); });
   $('#tts-prev').addEventListener('click', () => speaker.skip(-1));
   $('#tts-next').addEventListener('click', () => speaker.skip(1));
   $('#tts-close').addEventListener('click', () => { speaker.stop(); el.ttsBar.hidden = true; });
   el.ttsRate.addEventListener('change', () => { localStorage.setItem('ttsRate', el.ttsRate.value); speaker.setRate(+el.ttsRate.value); });
   el.ttsVoice.addEventListener('change', () => { localStorage.setItem('ttsVoice', el.ttsVoice.value); speaker.setVoice(el.ttsVoice.value); });
-  // เลือกย่อหน้าที่จะเริ่มอ่าน: แตะย่อหน้าขณะเปิดแถบเสียง
-  el.flow.addEventListener('dblclick', (e) => {
-    const p = e.target.closest('[data-i]');
-    if (p && !el.ttsBar.hidden) { getSelection()?.removeAllRanges(); speaker.start(+p.dataset.i); }
-  });
+}
+
+// ย่อหน้าที่กำลังดูอยู่บนจอ
+function viewIndex() {
+  const cur = currentElement();
+  return cur?.dataset.i != null ? +cur.dataset.i : 0;
+}
+
+// กระโดดไปที่อื่น (สารบัญ/เลขหน้า) ระหว่างอ่านออกเสียง → อ่านต่อจากที่ใหม่
+function ttsFollow(block) {
+  if (!speaker?.playing || R?.mode !== 'flow') return;
+  speaker.start(block ?? viewIndex());
 }
 
 // ---------------------------------------------------------------- PWA
